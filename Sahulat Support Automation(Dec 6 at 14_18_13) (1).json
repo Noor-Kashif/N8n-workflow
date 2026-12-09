@@ -1,0 +1,330 @@
+{
+  "id": "q97GXamqLyr8hwt8",
+  "name": "Sahulat Support Automation",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        -16
+      ],
+      "id": "4d89b9a8-6359-47b7-b1de-8dea60343e5a",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "https://drive.google.com/uc?export=download&id=1BV0ZYdaRLEg7342Wk97ragY0Lbd1OJPd",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -208,
+        -16
+      ],
+      "id": "71629ad4-0420-4afe-8021-8844779d621e",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.compression",
+      "typeVersion": 1.2,
+      "position": [
+        16,
+        -16
+      ],
+      "id": "c6dc0a44-d115-44d9-a362-5eb463ab1ddc",
+      "name": "Compression"
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "binaryPropertyName": "={{ Object.keys($binary).find(key => $binary[key].fileName === \"customer_requests.xlsx\") }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        -16
+      ],
+      "id": "dcd1797f-f537-4e4b-86f5-be1850f10012",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item, index) => {\n  const r = item.json;\n  const name = String(r[\"Customer Name\"] ?? \"\").trim();\n  const email = String(r.Email ?? \"\").trim();\n  const booking = String(r[\"Booking ID\"] ?? \"\").trim();\n  const message = String(r.Message ?? \"\").trim();\n\n  const key = JSON.stringify([\n    email.toLowerCase(), booking,\n    r.Date, r.Subject, message\n  ]);\n\n  const valid =\n    name.length > 0 &&\n    /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) &&\n    message.length >= 10 &&\n    message.split(/\\s+/).length >= 2;\n\n  return {\n    json: {\n      ...r,\n      \"Ticket ID\": \"TKT-\" + key,\n      \"Status\": valid ? \"New\" : \"Invalid\",\n      \"Valid\": valid\n    },\n    pairedItem: { item: index }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        -16
+      ],
+      "id": "a6e606cb-4965-44c5-b603-359b7f2723d0",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "3595b6b7-ec1c-4391-8979-9cfe7a720206",
+              "leftValue": "={{ String($json.Valid).trim().toLowerCase() === 'true' }}",
+              "rightValue": "=",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        688,
+        -16
+      ],
+      "id": "9bd2f839-70b1-4bd0-be59-cb3943e98ddd",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        912,
+        -16
+      ],
+      "id": "f96553bd-9740-4043-aa4b-2444cce0890a",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a Sahulat customer support assistant.\n\nAnalyze the following customer request:\n\nSubject: {{ $json.Subject }}\nMessage: {{ $json.Message }}\nBooking ID: {{ $json[\"Booking ID\"] }}\n\nReturn structured JSON with these fields:\nCategory: Refund, Late Provider, Reschedule, Overcharge, Payment Issue, Feedback, or Other.\nSentiment: Positive, Neutral, or Negative.\nPriority: High, Medium, or Low.\nSummary: Short complaint summary.\nSuggested Response: Polite customer support reply.\nHuman Needed: Yes or No.\n\nDo not invent booking details or promise refunds.",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": []
+        },
+        "batching": {
+          "batchSize": 1,
+          "delayBetweenBatches": 15000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "67f65e55-2096-4cd4-8593-af9eeb88ee2c",
+      "name": "Basic LLM Chain1"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1184,
+        192
+      ],
+      "id": "623bd78b-f51b-4e06-a740-cc64c2312780",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "1zLFaPU1NgbM5TcY",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"Category\": \"Refund\",\n  \"Sentiment\": \"Negative\",\n  \"Priority\": \"High\",\n  \"Summary\": \"Customer requested a refund\",\n  \"Suggested Response\": \"We will review your request.\",\n  \"Human Needed\": \"Yes\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1344,
+        192
+      ],
+      "id": "e258bdb0-a0a1-4756-be26-abb46f72efda",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "amount": 15
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.2,
+      "position": [
+        1552,
+        0
+      ],
+      "id": "f92c4c0e-0bf0-47f0-98a2-93bd812cd40d",
+      "name": "Wait",
+      "webhookId": "f6ad0698-541e-4cd4-a1cd-b1dfedbf4dae"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Compression",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compression": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "engineType": "v1"
+  },
+  "tags": [],
+  "versionId": "3b78c1a8-abb9-4a84-865e-8d3c687e3552",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "29ebccc4fb4c384a01e45dd9efdc1934e8612e02a7f230a0937503817730c180"
+  },
+  "nodeGroups": []
+}
